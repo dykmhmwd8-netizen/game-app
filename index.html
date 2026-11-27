@@ -100,8 +100,6 @@
         <div class="nav-item" onclick="requestWithdraw()"><span class="nav-icon">💰</span>سحب</div>
         <div class="nav-item" id="adminNavBtn" style="display: none;" onclick="openAdmin()"><span class="nav-icon">⚙️</span>الإدارة</div>
     </div>
-    <script src="https://gstatic.com"></script>
-    <script src="https://gstatic.com"></script>
     <script>
         const tg = window.Telegram.WebApp;
         tg.expand();
@@ -124,43 +122,48 @@
             document.getElementById('adminNavBtn').style.display = 'block';
         }
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyAxKHlMb4JQ6vS3wPnINA1D_PELwiAcblM",
-            authDomain: "://firebaseapp.com",
-            projectId: "joker-game-7fd6c",
-            storageBucket: "joker-game-7fd6c.firebasestorage.app",
-            messagingSenderId: "121321428496",
-            appId: "1:121321428496:web:c8d887b219b8230b701c95"
-        };
-
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
-        const userRef = db.collection("users").doc(currentUserId);
+        const PROJECT_ID = "joker-game-7fd6c";
+        const BASE_URL = `https://googleapis.com{PROJECT_ID}/databases/(default)/documents/users`;
         let balance = 0;
 
-        userRef.get().then((docSnap) => {
-            if (!docSnap.exists) {
-                userRef.set({ name: currentUserName, balance: 500 });
+        async function loadBalance() {
+            try {
+                const res = await fetch(`${BASE_URL}/${currentUserId}`);
+                if (res.status === 404) {
+                    await saveBalance(500);
+                } else if (res.ok) {
+                    const data = await res.json();
+                    balance = Number(data.fields.balance.integerValue || 0);
+                    document.getElementById('points').innerText = balance;
+                }
+            } catch (e) {
+                console.log(e);
             }
-        });
-
-        userRef.onSnapshot((docSnap) => {
-            if (docSnap.exists) {
-                balance = docSnap.data().balance || 0;
-                document.getElementById('points').innerText = balance;
-            }
-        });
-
-        function changeBalance(amount) {
-            return userRef.update({ balance: firebase.firestore.FieldValue.increment(amount) });
         }
+
+        async function saveBalance(newBalance) {
+            balance = newBalance;
+            document.getElementById('points').innerText = balance;
+            await fetch(`${BASE_URL}/${currentUserId}?updateMask.fieldPaths=balance&updateMask.fieldPaths=name`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fields: {
+                        name: { stringValue: currentUserName },
+                        balance: { integerValue: String(balance) }
+                    }
+                })
+            });
+        }
+
+        loadBalance();
 
         let currentRotation = 0;
         function spinWheel() {
             if (balance < 100) return alert('رصيدك غير كافٍ! اضغط على + لشحن النقاط.');
             const btn = document.getElementById('spinBtn');
             btn.disabled = true;
-            changeBalance(-100);
+            saveBalance(balance - 100);
 
             currentRotation += Math.floor(Math.random() * 360) + 1440;
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
@@ -169,7 +172,7 @@
                 const prizes = new Array(0, 50, 150, 0, 200, 500);
                 const win = prizes[Math.floor(Math.random() * prizes.length)];
                 if (win > 0) {
-                    changeBalance(win);
+                    saveBalance(balance + win);
                     alert(`مبروك! ربحت ${win} نقطة 🎉`);
                 } else {
                     alert('حظ أوفر في المرة القادمة!');
@@ -180,21 +183,20 @@
 
         function playDice() {
             if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
-            changeBalance(-50);
             if (Math.random() > 0.5) {
-                changeBalance(100);
+                saveBalance(balance + 50);
                 alert('🎲 رقم عالي! ربحت 100 نقطة!');
             } else {
+                saveBalance(balance - 50);
                 alert('🎲 رقم منخفض! خسرت 50 نقطة.');
             }
         }
 
         function playBox() {
             if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
-            changeBalance(-50);
             const rewards = new Array(0, 25, 75, 150);
             const reward = rewards[Math.floor(Math.random() * rewards.length)];
-            changeBalance(reward);
+            saveBalance(balance - 50 + reward);
             alert(`🎁 فتحت الصندوق ووجدت بداخله: ${reward} نقطة!`);
         }
 
@@ -214,7 +216,7 @@
             alert(`رصيدك الحالي هو ${balance} نقطة. الحد الأدنى للسحب 2000 نقطة. تواصل مع الإدارة لسحب أرباحك.`);
         }
 
-        function adminCharge() {
+        async function adminCharge() {
             const targetId = document.getElementById('targetId').value.trim();
             const amount = Number(document.getElementById('chargeAmount').value);
             if (!targetId || !amount) return alert('أدخل رقم الحساب والمبلغ بشكل صحيح!');
@@ -223,24 +225,33 @@
             btn.disabled = true;
             btn.innerText = 'جاري الشحن...';
 
-            const targetRef = db.collection("users").doc(targetId);
-            targetRef.get().then((snap) => {
-                if (!snap.exists) {
-                    return targetRef.set({ name: "لاعب", balance: amount });
-                } else {
-                    return targetRef.update({ balance: firebase.firestore.FieldValue.increment(amount) });
+            try {
+                let currentTargetBal = 0;
+                const getRes = await fetch(`${BASE_URL}/${targetId}`);
+                if (getRes.ok) {
+                    const data = await getRes.json();
+                    currentTargetBal = Number(data.fields.balance.integerValue || 0);
                 }
-            }).then(() => {
+                const updatedBal = currentTargetBal + amount;
+                await fetch(`${BASE_URL}/${targetId}?updateMask.fieldPaths=balance`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fields: { balance: { integerValue: String(updatedBal) } } })
+                });
+
+                if (targetId === currentUserId) {
+                    balance = updatedBal;
+                    document.getElementById('points').innerText = balance;
+                }
                 alert(`✅ تم شحن ${amount} نقطة للحساب ${targetId} بنجاح!`);
                 document.getElementById('targetId').value = '';
                 document.getElementById('chargeAmount').value = '';
                 closeModals();
-            }).catch(() => {
-                alert('حدث خطأ أثناء الشحن.');
-            }).finally(() => {
-                btn.disabled = false;
-                btn.innerText = 'شحن الرصيد الآن';
-            });
+            } catch (e) {
+                alert('حدث خطأ أثناء الشحن، تأكد من الاتصال.');
+            }
+            btn.disabled = false;
+            btn.innerText = 'شحن الرصيد الآن';
         }
     </script>
 </body>
