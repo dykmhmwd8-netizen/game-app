@@ -100,26 +100,13 @@
         <div class="nav-item" onclick="requestWithdraw()"><span class="nav-icon">💰</span>سحب</div>
         <div class="nav-item" id="adminNavBtn" style="display: none;" onclick="openAdmin()"><span class="nav-icon">⚙️</span>الإدارة</div>
     </div>
-    <script type="module">
-        import { initializeApp } from "https://gstatic.com";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, increment, onSnapshot } from "https://gstatic.com";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyAxKHlMb4JQ6vS3wPnINA1D_PELwiAcblM",
-            authDomain: "://firebaseapp.com",
-            projectId: "joker-game-7fd6c",
-            storageBucket: "joker-game-7fd6c.firebasestorage.app",
-            messagingSenderId: "121321428496",
-            appId: "1:121321428496:web:c8d887b219b8230b701c95"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-        const ADMIN_ID = "8826081025";
-
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+    <script>
         const tg = window.Telegram.WebApp;
         tg.expand();
 
+        const ADMIN_ID = "8826081025";
         let currentUserId = "guest_user";
         let currentUserName = "لاعب ضيف";
 
@@ -137,87 +124,97 @@
             document.getElementById('adminNavBtn').style.display = 'block';
         }
 
+        const firebaseConfig = {
+            apiKey: "AIzaSyAxKHlMb4JQ6vS3wPnINA1D_PELwiAcblM",
+            authDomain: "://firebaseapp.com",
+            projectId: "joker-game-7fd6c",
+            storageBucket: "joker-game-7fd6c.firebasestorage.app",
+            messagingSenderId: "121321428496",
+            appId: "1:121321428496:web:c8d887b219b8230b701c95"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const userRef = db.collection("users").doc(currentUserId);
         let balance = 0;
-        const userRef = doc(db, "users", currentUserId);
 
-        async function initUser() {
-            const snap = await getDoc(userRef);
-            if (!snap.exists()) {
-                await setDoc(userRef, { name: currentUserName, balance: 500 });
+        userRef.get().then((docSnap) => {
+            if (!docSnap.exists) {
+                userRef.set({ name: currentUserName, balance: 500 });
             }
-            onSnapshot(userRef, (docSnap) => {
-                if (docSnap.exists()) {
-                    balance = docSnap.data().balance || 0;
-                    document.getElementById('points').innerText = balance;
-                }
-            });
-        }
-        initUser();
+        });
 
-        async function changeBalance(amount) {
-            await updateDoc(userRef, { balance: increment(amount) });
+        userRef.onSnapshot((docSnap) => {
+            if (docSnap.exists) {
+                balance = docSnap.data().balance || 0;
+                document.getElementById('points').innerText = balance;
+            }
+        });
+
+        function changeBalance(amount) {
+            return userRef.update({ balance: firebase.firestore.FieldValue.increment(amount) });
         }
 
         let currentRotation = 0;
-        window.spinWheel = async function() {
+        function spinWheel() {
             if (balance < 100) return alert('رصيدك غير كافٍ! اضغط على + لشحن النقاط.');
             const btn = document.getElementById('spinBtn');
             btn.disabled = true;
-            await changeBalance(-100);
+            changeBalance(-100);
 
             currentRotation += Math.floor(Math.random() * 360) + 1440;
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
-            setTimeout(async () => {
+            setTimeout(() => {
                 const prizes = new Array(0, 50, 150, 0, 200, 500);
                 const win = prizes[Math.floor(Math.random() * prizes.length)];
                 if (win > 0) {
-                    await changeBalance(win);
+                    changeBalance(win);
                     alert(`مبروك! ربحت ${win} نقطة 🎉`);
                 } else {
                     alert('حظ أوفر في المرة القادمة!');
                 }
                 btn.disabled = false;
             }, 3100);
-        };
+        }
 
-        window.playDice = async function() {
+        function playDice() {
             if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
-            await changeBalance(-50);
+            changeBalance(-50);
             if (Math.random() > 0.5) {
-                await changeBalance(100);
+                changeBalance(100);
                 alert('🎲 رقم عالي! ربحت 100 نقطة!');
             } else {
                 alert('🎲 رقم منخفض! خسرت 50 نقطة.');
             }
-        };
+        }
 
-        window.playBox = async function() {
+        function playBox() {
             if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
-            await changeBalance(-50);
+            changeBalance(-50);
             const rewards = new Array(0, 25, 75, 150);
             const reward = rewards[Math.floor(Math.random() * rewards.length)];
-            await changeBalance(reward);
+            changeBalance(reward);
             alert(`🎁 فتحت الصندوق ووجدت بداخله: ${reward} نقطة!`);
-        };
+        }
 
-        window.openDeposit = () => document.getElementById('depositModal').style.display = 'flex';
-        window.openAdmin = () => document.getElementById('adminModal').style.display = 'flex';
-        window.closeModals = () => {
+        function openDeposit() { document.getElementById('depositModal').style.display = 'flex'; }
+        function openAdmin() { document.getElementById('adminModal').style.display = 'flex'; }
+        function closeModals() {
             document.getElementById('depositModal').style.display = 'none';
             document.getElementById('adminModal').style.display = 'none';
-        };
+        }
 
-        window.copyMyId = () => {
+        function copyMyId() {
             navigator.clipboard.writeText(currentUserId);
             alert('تم نسخ رقم حسابك: ' + currentUserId);
-        };
+        }
 
-        window.requestWithdraw = () => {
+        function requestWithdraw() {
             alert(`رصيدك الحالي هو ${balance} نقطة. الحد الأدنى للسحب 2000 نقطة. تواصل مع الإدارة لسحب أرباحك.`);
-        };
+        }
 
-        window.adminCharge = async function() {
+        function adminCharge() {
             const targetId = document.getElementById('targetId').value.trim();
             const amount = Number(document.getElementById('chargeAmount').value);
             if (!targetId || !amount) return alert('أدخل رقم الحساب والمبلغ بشكل صحيح!');
@@ -226,24 +223,25 @@
             btn.disabled = true;
             btn.innerText = 'جاري الشحن...';
 
-            try {
-                const targetRef = doc(db, "users", targetId);
-                const snap = await getDoc(targetRef);
-                if (!snap.exists()) {
-                    await setDoc(targetRef, { name: "لاعب", balance: amount });
+            const targetRef = db.collection("users").doc(targetId);
+            targetRef.get().then((snap) => {
+                if (!snap.exists) {
+                    return targetRef.set({ name: "لاعب", balance: amount });
                 } else {
-                    await updateDoc(targetRef, { balance: increment(amount) });
+                    return targetRef.update({ balance: firebase.firestore.FieldValue.increment(amount) });
                 }
+            }).then(() => {
                 alert(`✅ تم شحن ${amount} نقطة للحساب ${targetId} بنجاح!`);
                 document.getElementById('targetId').value = '';
                 document.getElementById('chargeAmount').value = '';
                 closeModals();
-            } catch (e) {
-                alert('حدث خطأ أثناء الشحن، تأكد من الاتصال.');
-            }
-            btn.disabled = false;
-            btn.innerText = 'شحن الرصيد الآن';
-        };
+            }).catch(() => {
+                alert('حدث خطأ أثناء الشحن.');
+            }).finally(() => {
+                btn.disabled = false;
+                btn.innerText = 'شحن الرصيد الآن';
+            });
+        }
     </script>
 </body>
 </html>
