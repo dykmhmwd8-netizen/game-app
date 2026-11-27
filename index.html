@@ -143,7 +143,7 @@
         async function initUser() {
             const snap = await getDoc(userRef);
             if (!snap.exists()) {
-                await setDoc(userRef, { name: currentUserName, balance: 200 });
+                await setDoc(userRef, { name: currentUserName, balance: 500 });
             }
             onSnapshot(userRef, (docSnap) => {
                 if (docSnap.exists()) {
@@ -169,7 +169,7 @@
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
             setTimeout(async () => {
-                const prizes =;
+                const prizes = new Array(0, 50, 150, 0, 200, 500);
                 const win = prizes[Math.floor(Math.random() * prizes.length)];
                 if (win > 0) {
                     await changeBalance(win);
@@ -195,7 +195,7 @@
         window.playBox = async function() {
             if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
             await changeBalance(-50);
-            const rewards =;
+            const rewards = new Array(0, 25, 75, 150);
             const reward = rewards[Math.floor(Math.random() * rewards.length)];
             await changeBalance(reward);
             alert(`🎁 فتحت الصندوق ووجدت بداخله: ${reward} نقطة!`);
