@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>منصة الألعاب</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root { --bg-dark: #14150f; --card-bg: #22241a; --gold: #d4af37; --gold-bright: #f5d061; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, Arial, sans-serif; }
+        body { background-color: var(--bg-dark); color: #fff; padding-bottom: 80px; user-select: none; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #1b1d14; border-bottom: 1px solid #3a3d2b; }
+        .user-info { display: flex; align-items: center; gap: 10px; }
+        .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--gold); color: #000; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .balance-box { background: linear-gradient(45deg, #b8860b, var(--gold-bright)); color: #000; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+        .btn-deposit { background: #000; color: var(--gold-bright); border: none; border-radius: 50%; width: 22px; height: 22px; font-weight: bold; cursor: pointer; }
+        .wheel-section { margin: 15px; background: linear-gradient(135deg, #2c2e1e, #181a11); border: 1px solid var(--gold); border-radius: 15px; padding: 20px; text-align: center; }
+        .wheel-title { color: var(--gold-bright); font-size: 22px; margin-bottom: 5px; }
+        .wheel-sub { font-size: 13px; color: #ccc; margin-bottom: 20px; }
+        .wheel-container { position: relative; width: 200px; height: 200px; margin: 0 auto 20px; }
+        .pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 20px solid #ff3b30; z-index: 10; }
+        .wheel { width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--gold); background: conic-gradient(#d4af37 0deg 60deg, #22241a 60deg 120deg, #b8860b 120deg 180deg, #22241a 180deg 240deg, #d4af37 240deg 300deg, #22241a 300deg 360deg); transition: transform 3s cubic-bezier(0.17, 0.67, 0.12, 0.99); display: flex; align-items: center; justify-content: center; }
+        .wheel-center { width: 50px; height: 50px; background: #14150f; border: 3px solid var(--gold-bright); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; color: var(--gold-bright); }
+        .spin-btn { background: linear-gradient(to right, #d4af37, #f5d061); color: #000; border: none; padding: 12px 35px; font-size: 16px; font-weight: bold; border-radius: 25px; cursor: pointer; }
+        .spin-btn:disabled { opacity: 0.5; }
+        .section-label { margin: 20px 15px 10px; color: var(--gold-bright); font-size: 16px; }
+        .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 0 15px; }
+        .game-card { background: var(--card-bg); border: 1px solid #3a3d2b; border-radius: 12px; padding: 20px 10px; text-align: center; cursor: pointer; }
+        .game-icon { font-size: 32px; margin-bottom: 8px; }
+        .game-name { font-size: 14px; font-weight: bold; color: var(--gold-bright); }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1b1d14; border-top: 1px solid #3a3d2b; display: flex; justify-content: space-around; padding: 10px 0; }
+        .nav-item { text-align: center; font-size: 11px; color: #aaa; cursor: pointer; }
+        .nav-item.active { color: var(--gold-bright); font-weight: bold; }
+        .nav-icon { font-size: 18px; display: block; margin-bottom: 3px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="user-info">
+            <div class="avatar" id="user-avatar">U</div>
+            <div>
+                <div id="user-name" style="font-size: 14px; font-weight: bold;">لاعب ضيف</div>
+                <div id="user-id" style="font-size: 11px; color: #888;">ID: 000000</div>
+            </div>
+        </div>
+        <div class="balance-box">
+            <span id="points">1000</span> نقطة
+            <button class="btn-deposit" onclick="requestDeposit()">+</button>
+        </div>
+    </div>
+
+    <div class="wheel-section">
+        <div class="wheel-title">عجلة العجائب</div>
+        <div class="wheel-sub">تكلفة اللفة: 100 نقطة — اربح حتى 500 نقطة!</div>
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <div class="wheel" id="wheel"><div class="wheel-center">SPIN</div></div>
+        </div>
+        <button class="spin-btn" id="spinBtn" onclick="spinWheel()">لف العجلة الآن</button>
+    </div>
+
+    <div class="section-label">ألعاب سريعة</div>
+    <div class="games-grid">
+        <div class="game-card" onclick="playDice()">
+            <div class="game-icon">🎲</div>
+            <div class="game-name">رمية النرد (ربح ×2)</div>
+        </div>
+        <div class="game-card" onclick="playBox()">
+            <div class="game-icon">🎁</div>
+            <div class="game-name">صندوق الحظ</div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active"><span class="nav-icon">🏠</span>الرئيسية</div>
+        <div class="nav-item" onclick="requestDeposit()"><span class="nav-icon">💳</span>شحن رصيد</div>
+        <div class="nav-item" onclick="requestWithdraw()"><span class="nav-icon">💰</span>سحب</div>
+        <div class="nav-item"><span class="nav-icon">🏆</span>المسابقات</div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            const user = tg.initDataUnsafe.user;
+            document.getElementById('user-name').innerText = user.first_name;
+            document.getElementById('user-id').innerText = 'ID: ' + user.id;
+            document.getElementById('user-avatar').innerText = user.first_name.charAt(0).toUpperCase();
+        }
+        let balance = 1000;
+        let currentRotation = 0;
+        function updateBalance(amount) {
+            balance += amount;
+            document.getElementById('points').innerText = balance;
+        }
+        function spinWheel() {
+            if (balance < 100) { alert('رصيدك غير كافٍ!'); return; }
+            updateBalance(-100);
+            const btn = document.getElementById('spinBtn');
+            btn.disabled = true;
+            currentRotation += Math.floor(Math.random() * 360) + 1440;
+            document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
+            setTimeout(() => {
+                const prizes =;
+                const win = prizes[Math.floor(Math.random() * prizes.length)];
+                if (win > 0) { updateBalance(win); alert(`مبروك! ربحت ${win} نقطة 🎉`); }
+                else { alert('حظ أوفر في المرة القادمة!'); }
+                btn.disabled = false;
+            }, 3100);
+        }
+        function playDice() {
+            if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
+            updateBalance(-50);
+            if (Math.random() > 0.5) { updateBalance(100); alert('🎲 رقم عالي! ربحت 100 نقطة!'); }
+            else { alert('🎲 رقم منخفض! خسرت 50 نقطة.'); }
+        }
+        function playBox() {
+            if (balance < 50) return alert('تحتاج 50 نقطة للعب!');
+            updateBalance(-50);
+            const rewards =;
+            const reward = rewards[Math.floor(Math.random() * rewards.length)];
+            updateBalance(reward);
+            alert(`🎁 فتحت الصندوق ووجدت بداخله: ${reward} نقطة!`);
+        }
+        function requestDeposit() {
+            const uid = document.getElementById('user-id').innerText;
+            alert(`لشحن رصيدك، أرسل رقم حسابك (${uid}) للإدارة لتحويل النقاط.`);
+        }
+        function requestWithdraw() {
+            alert(`رصيدك الحالي هو ${balance} نقطة. الحد الأدنى للسحب 2000 نقطة.`);
+        }
+    </script>
+</body>
+</html>
